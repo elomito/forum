@@ -142,8 +142,7 @@ func (h *ContentHandler) HandleShowPost(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		var nf *services.NotFoundError
 		if errors.As(err, &nf) {
-			http.Error(w, "Post not found", http.StatusNotFound)
-			return nil
+			return services.NewNotFoundError("Post not found")
 		}
 		return err
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html/template"
 	"log"
 	"net/http"
 	"time"
@@ -12,8 +13,71 @@ import (
 )
 
 type Server struct {
-	mux  *http.ServeMux
-	addr string
+	handler http.Handler
+	addr    string
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	written bool
+}
+
+func (sr *statusRecorder) Write(data []byte) (int, error) {
+	sr.written = true
+	return sr.ResponseWriter.Write(data)
+}
+
+func (sr *statusRecorder) WriteHeader(code int) {
+	sr.written = true
+	sr.ResponseWriter.WriteHeader(code)
+}
+
+type errorHandler struct {
+	mux *http.ServeMux
+}
+
+func (e *errorHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	sr := &statusRecorder{ResponseWriter: w}
+	e.mux.ServeHTTP(sr, r)
+	if !sr.written {
+		// No handler matched, serve 404
+		renderErrorPage(w, http.StatusNotFound, "Page not found")
+	}
+}
+
+// renderErrorPage renders the appropriate error page template based on the status code.
+func renderErrorPage(w http.ResponseWriter, status int, msg string) {
+	templateName := "500.html" // default
+	switch status {
+	case http.StatusNotFound:
+		templateName = "404.html"
+	case http.StatusForbidden:
+		templateName = "403.html"
+	case http.StatusInternalServerError:
+		templateName = "500.html"
+	default:
+		templateName = "500.html"
+	}
+
+	tmpl, err := template.ParseFiles("templates/" + templateName)
+	if err != nil {
+		log.Printf("[ERROR] Failed to parse error template %s: %v", templateName, err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	w.WriteHeader(status)
+	data := struct {
+		Message string
+		Status  int
+	}{
+		Message: msg,
+		Status:  status,
+	}
+	if err := tmpl.Execute(w, data); err != nil {
+		log.Printf("[ERROR] Failed to execute error template: %v", err)
+	}
 }
 
 func NewServer(db *database.SQLiteStore) *Server {
@@ -100,12 +164,12 @@ func NewServer(db *database.SQLiteStore) *Server {
 	mux.HandleFunc("PUT /api/comments/{id}/reaction", auth(handlers.ErrorHandlerAdapter(contentHandler.HandleReactToComment)))
 	mux.HandleFunc("DELETE /api/comments/{id}/reaction", auth(handlers.ErrorHandlerAdapter(contentHandler.HandleRemoveCommentReaction)))
 
-	return &Server{mux: mux, addr: "localhost:8080"}
+	return &Server{handler: &errorHandler{mux: mux}, addr: "localhost:8080"}
 }
 
 func (s *Server) ListenAndServe() error {
 	log.Printf("Server listening on %s", s.addr)
-	return http.ListenAndServe(s.addr, middleware.RequestLoggerMiddleware(s.mux))
+	return http.ListenAndServe(s.addr, middleware.RequestLoggerMiddleware(s.handler))
 }
 
 func main() {

@@ -25,7 +25,11 @@ func ErrorHandlerAdapter(h APIFunc) http.HandlerFunc {
 		if err := h(w, r); err != nil {
 			status, msg := getAPIError(err)
 			log.Printf("[ERROR] %v", err)
-			writeJSON(w, status, dto.Response{Status: "error", Message: msg})
+			if isAPIRequest(r) {
+				writeJSON(w, status, dto.Response{Status: "error", Message: msg})
+			} else {
+				renderErrorPage(w, status, msg)
+			}
 		}
 	}
 }
@@ -52,11 +56,44 @@ func getAPIError(err error) (int, string) {
 	}
 }
 
-// writeJSON encodes v as JSON and writes it with the given HTTP status code.
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
+// isAPIRequest checks if the request is for an API endpoint.
+func isAPIRequest(r *http.Request) bool {
+	return len(r.URL.Path) >= 5 && r.URL.Path[:5] == "/api/"
+}
+
+// renderErrorPage renders the appropriate error page template based on the status code.
+func renderErrorPage(w http.ResponseWriter, status int, msg string) {
+	templateName := "" // default
+	switch status {
+	case http.StatusNotFound:
+		templateName = "404.html"
+	case http.StatusForbidden:
+		templateName = "403.html"
+	case http.StatusInternalServerError:
+		templateName = "500.html"
+	default:
+		templateName = "500.html"
+	}
+
+	tmpl, err := template.ParseFiles("templates/" + templateName)
+	if err != nil {
+		log.Printf("[ERROR] Failed to parse error template %s: %v", templateName, err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	data := struct {
+		Message string
+		Status  int
+	}{
+		Message: msg,
+		Status:  status,
+	}
+	if err := tmpl.Execute(w, data); err != nil {
+		log.Printf("[ERROR] Failed to execute error template: %v", err)
+	}
 }
 
 // writeError writes a JSON error response using a standardized status DTO.
@@ -67,6 +104,15 @@ func writeError(w http.ResponseWriter, message string, status int) {
 // writeSuccess writes a standardized success response with optional data.
 func writeSuccess(w http.ResponseWriter, status int, message string, data any) {
 	writeJSON(w, status, dto.Response{Status: "success", Message: message, Data: data})
+}
+
+// writeJSON writes the payload as JSON with the given HTTP status code.
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(payload); err != nil {
+		log.Printf("[ERROR] Failed to write JSON response: %v", err)
+	}
 }
 
 // statusCodeFromServiceError returns the appropriate HTTP status for a service error.
