@@ -124,6 +124,6 @@ func (h *AuthHandler) HandleLogout(w http.ResponseWriter, r *http.Request) error
 		MaxAge:   -1,
 	})
 
-	writeSuccess(w, http.StatusOK, "logout successful", nil)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 	return nil
 }

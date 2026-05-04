@@ -1,0 +1,61 @@
+{{define "405"}}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Method Not Allowed - Forum</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+      body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: radial-gradient(circle at top, #667eea, #2a2a72);
+      }
+      .error-container {
+        text-align: center;
+        background: white;
+        padding: 60px 40px;
+        border-radius: 10px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+        max-width: 520px;
+      }
+      .error-code {
+        font-size: 100px;
+        font-weight: 700;
+        color: #f39c12;
+        margin: 0;
+      }
+      .error-title {
+        font-size: 30px;
+        color: #333;
+        margin: 20px 0 10px;
+      }
+      .error-message {
+        color: #555;
+        margin-bottom: 26px;
+      }
+      .error-button {
+        display: inline-block;
+        padding: 12px 30px;
+        background: #667eea;
+        color: white;
+        text-decoration: none;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="error-container">
+      <h1 class="error-code">405</h1>
+      <h2 class="error-title">Method Not Allowed</h2>
+      <p class="error-message">
+        The request method is not allowed for this endpoint.
+      </p>
+      <a href="/" class="error-button">Return Home</a>
+    </div>
+  </body>
+</html>
+{{end}}

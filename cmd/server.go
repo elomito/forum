@@ -164,7 +164,11 @@ func NewServer(db *database.SQLiteStore) *Server {
 	mux.HandleFunc("PUT /api/comments/{id}/reaction", auth(handlers.ErrorHandlerAdapter(contentHandler.HandleReactToComment)))
 	mux.HandleFunc("DELETE /api/comments/{id}/reaction", auth(handlers.ErrorHandlerAdapter(contentHandler.HandleRemoveCommentReaction)))
 
+<<<<<<< HEAD
 	return &Server{handler: &errorHandler{mux: mux}, addr: "localhost:8080"}
+=======
+	return &Server{mux: mux, addr: ":8080"}
+>>>>>>> f6da518ddb815126228e713f070c3dfe73e072f3
 }
 
 func (s *Server) ListenAndServe() error {
@@ -173,7 +177,7 @@ func (s *Server) ListenAndServe() error {
 }
 
 func main() {
-	db, err := database.NewSQLiteStore("sqlite3", "./forum.db", "./internal/database/schema.sql")
+	db, err := database.NewSQLiteStore("sqlite3", "./db/forum.db", "./internal/database/schema.sql")
 	if err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}

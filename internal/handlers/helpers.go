@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"forum/backend/internal/dto"
 	"forum/backend/internal/services"
@@ -25,15 +26,41 @@ func ErrorHandlerAdapter(h APIFunc) http.HandlerFunc {
 		if err := h(w, r); err != nil {
 			status, msg := getAPIError(err)
 			log.Printf("[ERROR] %v", err)
-			if isAPIRequest(r) {
+			if IsAPIRequest(r) {
 				writeJSON(w, status, dto.Response{Status: "error", Message: msg})
-			} else {
-				renderErrorPage(w, status, msg)
+				return
 			}
+
+			handleHTMLError(w, status)
 		}
 	}
 }
 
+func IsAPIRequest(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/api") {
+		return true
+	}
+
+	accept := r.Header.Get("Accept")
+	return strings.Contains(accept, "application/json")
+}
+
+func handleHTMLError(w http.ResponseWriter, status int) {
+	switch status {
+	case http.StatusBadRequest:
+		ServeErrorPage(w, status, "400")
+	case http.StatusUnauthorized:
+		ServeErrorPage(w, status, "401")
+	case http.StatusForbidden:
+		ServeErrorPage(w, status, "403")
+	case http.StatusNotFound:
+		ServeErrorPage(w, status, "404")
+	case http.StatusMethodNotAllowed:
+		ServeErrorPage(w, status, "405")
+	default:
+		ServeErrorPage(w, http.StatusInternalServerError, "500")
+	}
+}
 // getAPIError maps an error to a safe HTTP status code and a client-safe message.
 // Internal/unknown errors are masked to prevent leaking implementation details.
 func getAPIError(err error) (int, string) {
@@ -147,4 +174,21 @@ func safeTemplateExecute(w http.ResponseWriter, t *template.Template, name strin
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+// ServeErrorPage renders an error page (404, 500, etc.) from templates.
+func ServeErrorPage(w http.ResponseWriter, status int, templateName string) {
+	tmpl, err := template.ParseFiles("templates/" + templateName + ".html")
+	if err != nil {
+		log.Printf("[ERROR] Failed to parse error template: %v", err)
+		w.WriteHeader(status)
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprintf(w, "Error %d", status)
+		return
+	}
+	
+	w.WriteHeader(status)
+	if err := safeTemplateExecute(w, tmpl, templateName, nil); err != nil {
+		log.Printf("[ERROR] Failed to render error template: %v", err)
+	}
 }
